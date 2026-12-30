@@ -3,35 +3,26 @@
 ## Running
 
 ```sh
-php vendor/bin/phpunit   # PHPUnit tests, property tests included
-php scripts/check.php    # every gate, as CI and the factory run it
+php vendor/bin/phpunit
 ```
 
 ## Policy
 
-- Line coverage of `src/` (measured by PHPUnit with pcov or Xdebug) must stay at or above 80 %;
-  the gate fails below it.
-- Tests exercise the public API. They assert every observable effect: returned values, thrown
-  exceptions (`expectException`) and their messages.
-- Property tests state invariants such as idempotence or round trips: a data provider generates
-  inputs with `Random\Randomizer` over a seeded `Mt19937` engine, so every run checks the same cases.
-- Each bug fix starts with a failing test that reproduces it.
-- Tests are deterministic: no network, no wall clock, no dependence on test order (PHPUnit runs
-  them in random order).
+- Tests are PHPUnit tests in `tests/` with namespace `Trysac\SlugTransliterator\Tests`.
+- Tests call the public API and assert exact return values or `InvalidArgumentException` messages.
+- `SluggerTest::acceptanceExamples()` provides the input/expected pairs used by `testSlugAcceptance`.
+- `SluggerTest::testPropertyIdempotence()` generates 1000 strings with `mt_srand(42)` and checks the slug against `/^[a-z0-9]+(-[a-z0-9]+)*$/` and that slugging the slug again returns the same value.
+- `TextPropertiesTest` repeats slug-shape and idempotence checks for fixed inputs.
+- No test uses the network or an external service.
 
 ## Tiers
 
-- Local tier (every gate run, coverage measured here): unit and property tests, plus conformance
-  on small fixtures kept in the repository.
-- CI tier: conformance that needs an external tool or a download. Mark the test class or method
-  with `#[Group('conformance')]`; the tests gate excludes the group (`--exclude-group
-  conformance`) unless `scripts/check.php` runs with `FABRICA_CI=1`, while PHPStan always
-  analyses it. The CI `conformance` job sets `FABRICA_CI=1` and runs the full suite. Tools are
-  installed by the optional `ci/conformance-setup.sh` (bash, CI only; verify every download
-  against a pinned SHA-256), and tests call `self::markTestSkipped()` with a clear message when
-  their tool is missing.
+There are no separate tiers or external-tool conformance tests in the repository. All tests run with the command above.
 
 ## Layout
 
-Tests live in `tests/` in the namespace `Trysac\SlugTransliterator\Tests`, one `*Test.php` class per
-area. Fixtures and golden files go in `tests/fixtures/` (read them with `__DIR__ . '/fixtures/...'`).
+- `tests/SluggerTest.php` — `Slugger::slug()`, `explain()`, `unique()`, error cases, composed/decomposed `é`, and the seeded property test.
+- `tests/LanguageRulesTest.php` — default mapping, German overrides, and fallback to the default map for an unsupported language.
+- `tests/TextTest.php` — whitespace and punctuation collapsing, letter/digit retention, fallback for untransliterable input, and separator normalisation.
+- `tests/TextPropertiesTest.php` — slug shape (no leading, trailing or repeated hyphens) and idempotence on fixed inputs.
+- `tests/ReadmeTest.php` — runs the README example as written and compares its output with its comments.

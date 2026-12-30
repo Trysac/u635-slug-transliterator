@@ -4,50 +4,31 @@ declare(strict_types=1);
 
 namespace Trysac\SlugTransliterator\Tests;
 
-use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
-use Random\Engine\Mt19937;
-use Random\Randomizer;
-use Trysac\SlugTransliterator\Text;
+use Trysac\SlugTransliterator\Slugger;
 
 /**
- * Property tests: invariants of Text::normalize() over generated inputs (a fixed seed keeps them reproducible).
+ * Property-style tests for slug output shape and idempotence.
  *
  * @internal
  */
 final class TextPropertiesTest extends TestCase
 {
-    private const int SEED = 20_260_101;
-    private const int CASES = 200;
-    private const string ALPHABET = " \t\n\rabcXYZ019-_.~é";
-
-    /**
-     * Non-blank strings of 1 to 40 characters drawn from a mixed alphabet.
-     *
-     * @return iterable<string, array{string}>
-     */
-    public static function inputs(): iterable
+    public function testSlugHasNoLeadingTrailingOrRepeatedHyphens(): void
     {
-        $random = new Randomizer(new Mt19937(self::SEED));
-        for ($case = 0; $case < self::CASES; ++$case) {
-            $input = $random->getBytesFromString(self::ALPHABET, $random->getInt(1, 40));
-            if ('' !== trim($input)) {
-                yield "case {$case}" => [$input];
-            }
+        $inputs = ['--hello--', 'a  b', ' leading', 'trailing ', 'a - _ b'];
+        foreach ($inputs as $input) {
+            $slug = Slugger::slug($input);
+            self::assertMatchesRegularExpression('/^[a-z0-9]+(-[a-z0-9]+)*$/', $slug);
         }
     }
 
-    #[DataProvider('inputs')]
-    public function testNormalizingTwiceChangesNothing(string $input): void
+    public function testSluggingAnAlreadySluggedValueIsIdempotent(): void
     {
-        $once = Text::normalize($input);
-        self::assertSame($once, Text::normalize($once));
-    }
-
-    #[DataProvider('inputs')]
-    public function testOutputHasNoSurroundingWhitespace(string $input): void
-    {
-        $output = Text::normalize($input);
-        self::assertSame(trim($output), $output);
+        $inputs = ['Ñandú y café', 'Über Größe', 'Привет мир', 'Καλημέρα'];
+        foreach ($inputs as $input) {
+            $slug = Slugger::slug($input);
+            self::assertSame($slug, Slugger::slug($slug));
+        }
     }
 }

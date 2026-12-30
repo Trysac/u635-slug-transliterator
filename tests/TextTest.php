@@ -4,62 +4,33 @@ declare(strict_types=1);
 
 namespace Trysac\SlugTransliterator\Tests;
 
-use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
-use Trysac\SlugTransliterator\BlankInputException;
-use Trysac\SlugTransliterator\Text;
+use Trysac\SlugTransliterator\Slugger;
 
 /**
- * Tests of the public API.
+ * Behaviour tests for text normalisation performed by Slugger.
  *
  * @internal
  */
 final class TextTest extends TestCase
 {
-    /**
-     * @return iterable<string, array{string, string}>
-     */
-    public static function examples(): iterable
+    public function testWhitespaceAndPunctuationCollapseToSingleHyphen(): void
     {
-        yield 'surrounding spaces' => ['  Hello World ', 'hello world'];
-
-        yield 'upper case' => ['ABC', 'abc'];
-
-        yield 'tabs and newlines' => ["\tx\n", 'x'];
+        self::assertSame('hello-world', Slugger::slug('  Hello,   World!  '));
     }
 
-    /**
-     * @return iterable<string, array{string}>
-     */
-    public static function blanks(): iterable
+    public function testLettersAndDigitsAreKept(): void
     {
-        yield 'empty' => [''];
-
-        yield 'spaces' => ['   '];
-
-        yield 'tab and newline' => ["\t\n"];
+        self::assertSame('abc-123', Slugger::slug('ABC 123'));
     }
 
-    #[DataProvider('examples')]
-    public function testTrimsAndLowercases(string $input, string $want): void
+    public function testInputWithNothingTransliterableUsesFallback(): void
     {
-        self::assertSame($want, Text::normalize($input));
+        self::assertSame('n-a', Slugger::slug('!!!'));
     }
 
-    #[DataProvider('blanks')]
-    public function testRejectsBlankInput(string $input): void
+    public function testSeparatorsAreNormalised(): void
     {
-        $this->expectException(BlankInputException::class);
-        $this->expectExceptionMessage('input is blank');
-        Text::normalize($input);
-    }
-
-    public function testTheExceptionKeepsItsMessageAndCause(): void
-    {
-        $cause = new \RuntimeException('cause');
-        $error = new BlankInputException('custom', $cause);
-        self::assertSame('custom', $error->getMessage());
-        self::assertSame($cause, $error->getPrevious());
-        self::assertSame(0, $error->getCode());
+        self::assertSame('a-b', Slugger::slug('a_- -b'));
     }
 }
